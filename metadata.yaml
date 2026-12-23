@@ -1,6 +1,9 @@
 homepage: "https://getuserfeedback.com"
 documentation: "https://getuserfeedback.com/docs"
 versions:
+  - sha: d9783edca437a50d193c9c7d43818d8157a1eff4
+    changeNotes: |
+      You can now clear a stored user trait by setting it to null in GTM. Leaving it out keeps its current value.
   - sha: d2e7c506e967d04d6d3ec02d100983ab63dec47e
     changeNotes: |
       Load widget v5
