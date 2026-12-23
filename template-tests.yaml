@@ -294,6 +294,8 @@ scenarios:
     mock('copyFromDataLayer', function(key) {
       if (key === 'userId') return 'user_123';
       if (key === 'email') return 'user@example.com';
+      if (key === 'firstName') return null;
+      if (key === 'user.firstName') return 'Previous';
       if (key === 'phone') return '+61400000000';
       return undefined;
     });
@@ -319,6 +321,8 @@ scenarios:
     assertThat(queuedCommands[1].command.kind).isEqualTo('identify');
     assertThat(queuedCommands[1].command.userId).isEqualTo('user_123');
     assertThat(queuedCommands[1].command.traits.email).isEqualTo('user@example.com');
+    assertThat(queuedCommands[1].command.traits.firstName).isNull();
+    assertThat(queuedCommands[1].command.traits.lastName).isUndefined();
     assertThat(queuedCommands[1].command.traits.phone).isEqualTo('+61400000000');
 
 - name: Intelligent identity can emit traits without user ID
@@ -461,7 +465,9 @@ scenarios:
       identifyPrimaryIdentityType: 'userId',
       identifyPrimaryIdentityValue: 'user_456',
       identifyTraits: [
-        { name: 'plan', value: 'pro' }
+        { name: 'plan', value: 'pro' },
+        { name: 'company', value: null },
+        { name: 'region' }
       ]
     });
 
@@ -469,6 +475,8 @@ scenarios:
     assertThat(queuedCommands[1].command.kind).isEqualTo('identify');
     assertThat(queuedCommands[1].command.userId).isEqualTo('user_456');
     assertThat(queuedCommands[1].command.traits.plan).isEqualTo('pro');
+    assertThat(queuedCommands[1].command.traits.company).isNull();
+    assertThat(queuedCommands[1].command.traits.region).isUndefined();
 
 - name: Advanced identity can encode email as the primary identity
   code: |-

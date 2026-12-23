@@ -259,7 +259,7 @@ function resolveGtmThemeInputFromTemplateData(templateData) {
 }
 function buildGtmIdentifyCommand(input) {
 	function normalizeTraitValue(value) {
-		if (value === undefined || value === null) {
+		if (value === undefined) {
 			return undefined;
 		}
 		if (typeof value !== "string") {
@@ -429,7 +429,7 @@ const getSimpleTableRows = function(value) {
 	return rows;
 };
 
-const getIntelligentIdentifyValue = function(keys) {
+const getIntelligentIdentifyValue = function(keys, allowNull) {
 	for (let index = 0; index < keys.length; index += 1) {
 		const key = keys[index];
 		if (!queryPermission("read_data_layer", key)) {
@@ -437,7 +437,7 @@ const getIntelligentIdentifyValue = function(keys) {
 		}
 
 		const value = copyFromDataLayer(key);
-		if (value === undefined || value === null) {
+		if (value === undefined || (value === null && !allowNull)) {
 			continue;
 		}
 		const normalizedValue =
@@ -463,7 +463,7 @@ const getAdvancedIdentifyTraits = function(templateData) {
 			continue;
 		}
 		const value = row.value;
-		if (value === undefined || value === null) {
+		if (value === undefined) {
 			continue;
 		}
 		const normalizedValue =
@@ -479,11 +479,11 @@ const getAdvancedIdentifyTraits = function(templateData) {
 const getIdentifyCommand = function(templateData) {
 	if (templateData.identifyMode === "intelligent") {
 		return buildGtmIdentifyCommand({
-			email: getIntelligentIdentifyValue(intelligentIdentifyEmailKeys),
-			firstName: getIntelligentIdentifyValue(intelligentIdentifyFirstNameKeys),
-			lastName: getIntelligentIdentifyValue(intelligentIdentifyLastNameKeys),
+			email: getIntelligentIdentifyValue(intelligentIdentifyEmailKeys, true),
+			firstName: getIntelligentIdentifyValue(intelligentIdentifyFirstNameKeys, true),
+			lastName: getIntelligentIdentifyValue(intelligentIdentifyLastNameKeys, true),
 			mode: "intelligent",
-			phone: getIntelligentIdentifyValue(intelligentIdentifyPhoneKeys),
+			phone: getIntelligentIdentifyValue(intelligentIdentifyPhoneKeys, true),
 			userId: getIntelligentIdentifyValue(intelligentIdentifyUserIdKeys),
 		});
 	}
@@ -494,10 +494,7 @@ const getIdentifyCommand = function(templateData) {
 			primaryIdentityValue:
 				typeof templateData.identifyPrimaryIdentityValue === "string"
 					? trimString(templateData.identifyPrimaryIdentityValue) || undefined
-					: templateData.identifyPrimaryIdentityValue === undefined ||
-						  templateData.identifyPrimaryIdentityValue === null
-						? undefined
-						: templateData.identifyPrimaryIdentityValue,
+					: templateData.identifyPrimaryIdentityValue,
 			traits: getAdvancedIdentifyTraits(templateData),
 		});
 	}
@@ -1511,6 +1508,8 @@ scenarios:
     mock('copyFromDataLayer', function(key) {
       if (key === 'userId') return 'user_123';
       if (key === 'email') return 'user@example.com';
+      if (key === 'firstName') return null;
+      if (key === 'user.firstName') return 'Previous';
       if (key === 'phone') return '+61400000000';
       return undefined;
     });
@@ -1536,6 +1535,8 @@ scenarios:
     assertThat(queuedCommands[1].command.kind).isEqualTo('identify');
     assertThat(queuedCommands[1].command.userId).isEqualTo('user_123');
     assertThat(queuedCommands[1].command.traits.email).isEqualTo('user@example.com');
+    assertThat(queuedCommands[1].command.traits.firstName).isNull();
+    assertThat(queuedCommands[1].command.traits.lastName).isUndefined();
     assertThat(queuedCommands[1].command.traits.phone).isEqualTo('+61400000000');
 
 - name: Intelligent identity can emit traits without user ID
@@ -1678,7 +1679,9 @@ scenarios:
       identifyPrimaryIdentityType: 'userId',
       identifyPrimaryIdentityValue: 'user_456',
       identifyTraits: [
-        { name: 'plan', value: 'pro' }
+        { name: 'plan', value: 'pro' },
+        { name: 'company', value: null },
+        { name: 'region' }
       ]
     });
 
@@ -1686,6 +1689,8 @@ scenarios:
     assertThat(queuedCommands[1].command.kind).isEqualTo('identify');
     assertThat(queuedCommands[1].command.userId).isEqualTo('user_456');
     assertThat(queuedCommands[1].command.traits.plan).isEqualTo('pro');
+    assertThat(queuedCommands[1].command.traits.company).isNull();
+    assertThat(queuedCommands[1].command.traits.region).isUndefined();
 
 - name: Advanced identity can encode email as the primary identity
   code: |-
